@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>اختبار اختر الإجابة الصحيحة</title>
+  <style>
+    body {
+      font-family: "Tahoma", system-ui, Arial, sans-serif;
+      background: #f7f7fb;
+      color: #222;
+      margin: 0;
+      padding: 16px;
+      line-height: 1.6;
+    }
+    .container {
+      max-width: 720px;
+      margin: 0 auto;
+      background: #fff;
+      border: 1px solid #eee;
+      border-radius: 12px;
+      padding: 16px;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.06);
+    }
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+    }
+    .header h1 {
+      font-size: 20px;
+      margin: 0;
+    }
+    .controls {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    button {
+      border: none;
+      background: #2c7be5;
+      color: #fff;
+      padding: 10px 14px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 14px;
+    }
+    button.secondary {
+      background: #6c757d;
+    }
+    button:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+    .question {
+      border: 1px solid #eee;
+      border-radius: 10px;
+      padding: 12px;
+      margin: 12px 0;
+      background: #fcfcff;
+    }
+    .q-top {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    .q-text {
+      font-weight: 600;
+    }
+    .status {
+      font-size: 18px;
+      margin-right: auto;
+    }
+    .options {
+      display: grid;
+      gap: 8px;
+    }
+    label.option {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px;
+      border: 1px solid #eee;
+      border-radius: 8px;
+      background: #fff;
+      cursor: pointer;
+    }
+    .option.correct {
+      border-color: #28a745;
+      background: #eaf7ef;
+    }
+    .option.wrong {
+      border-color: #dc3545;
+      background: #fbe9ec;
+    }
+    .footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-top: 16px;
+      flex-wrap: wrap;
+    }
+    .score {
+      font-weight: 700;
+    }
+    .msg {
+      margin-top: 8px;
+      background: #fff8e1;
+      border: 1px solid #ffe082;
+      color: #7a5d00;
+      padding: 10px;
+      border-radius: 8px;
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>اختبار: اختر الإجابة الصحيحة</h1>
+      <div class="controls">
+        <button id="shuffleBtn" class="secondary">إعادة ترتيب الأسئلة</button>
+        <button id="resetBtn" class="secondary">إعادة تعيين</button>
+        <button id="finishBtn">إنهاء الاختبار</button>
+      </div>
+    </div>
+
+    <div id="quiz"></div>
+
+    <div class="footer">
+      <div class="score" id="scoreText">النتيجة: 0/0</div>
+      <div id="progressText">تمت الإجابة على: 0</div>
+    </div>
+
+    <div class="msg" id="finalMsg"></div>
+  </div>
+
+  <script>
+    // 1) عدّل هذه الأسئلة كما تشاء
+    const QUESTIONS = [
+      {
+        id: "q1",
+        text: "1 + 1 = ؟",
+        options: ["2", "3", "4"],
+        answer: "2",
+        explanation: "الجمع 1 + 1 يساوي 2."
+      },
+      {
+        id: "q2",
+        text: "5 - 3 = ؟",
+        options: ["1", "2", "3"],
+        answer: "2",
+        explanation: "الطرح 5 - 3 يساوي 2."
+      },
+      {
+        id: "q3",
+        text: "3 × 4 = ؟",
+        options: ["7", "12", "14"],
+        answer: "12",
+        explanation: "الضرب 3 × 4 يساوي 12."
+      },
+      {
+        id: "q4",
+        text: "10 ÷ 2 = ؟",
+        options: ["4", "5", "6"],
+        answer: "5",
+        explanation: "القسمة 10 ÷ 2 تساوي 5."
+      }
+    ];
+
+    // 2) حالة الاختبار
+    let state = {
+      score: 0,
+      answeredCount: 0,
+      locked: false, // يتم التفعيل عند إنهاء الاختبار
+    };
+
+    const quizEl = document.getElementById("quiz");
+    const scoreTextEl = document.getElementById("scoreText");
+    const progressTextEl = document.getElementById("progressText");
+    const finalMsgEl = document.getElementById("finalMsg");
+    const finishBtn = document.getElementById("finishBtn");
+    const resetBtn = document.getElementById("resetBtn");
+    const shuffleBtn = document.getElementById("shuffleBtn");
+
+    // 3) توليد عناصر السؤال
+    function renderQuiz(questions) {
+      quizEl.innerHTML = "";
+      state.score = 0;
+      state.answeredCount = 0;
+      state.locked = false;
+      updateScore();
+
+      questions.forEach((q, qi) => {
+        const qWrap = document.createElement("div");
+        qWrap.className = "question";
+        qWrap.id = q.id;
+
+        const qTop = document.createElement("div");
+        qTop.className = "q-top";
+
+        const qText = document.createElement("div");
+        qText.className = "q-text";
+        qText.textContent = `${qi + 1}) ${q.text}`;
+
+        const status = document.createElement("div");
+        status.className = "status";
+        status.textContent = "—";
+
+        qTop.appendChild(qText);
+        qTop.appendChild(status);
+
+        const optionsWrap = document.createElement("div");
+        optionsWrap.className = "options";
+
+        // إنشاء الخيارات
+        q.options.forEach((opt, oi) => {
+          const optId = `${q.id}_${oi}`;
+          const label = document.createElement("label");
+          label.className = "option";
+          label.htmlFor = optId;
+
+          const input = document.createElement("input");
+          input.type = "radio";
+          input.name = q.id;
+          input.value = opt;
+          input.id = optId;
+
+          const span = document.createElement("span");
+          span.textContent = opt;
+
+          // عند اختيار إجابة
+          input.addEventListener("change", () => {
+            if (state.locked) return;
+            // إزالة ألوان سابقة
+            [...optionsWrap.querySelectorAll(".option")].forEach(el => {
+              el.classList.remove("correct", "wrong");
+            });
+
+            const isCorrect = opt === q.answer;
+            if (isCorrect) {
+              label.classList.add("correct");
+              status.textContent = "✅";
+            } else {
+              label.classList.add("wrong");
+              status.textContent = "❌";
+            }
+
+            // زيادة العدّ عند أول إجابة فقط
+            const alreadyAnswered = optionsWrap.dataset.answered === "true";
+            if (!alreadyAnswered) {
+              state.answeredCount++;
+              if (isCorrect) state.score++;
+              optionsWrap.dataset.answered = "true";
+              updateScore();
+            }
+          });
+
+          label.appendChild(input);
+          label.appendChild(span);
+          optionsWrap.appendChild(label);
+        });
+
+        // توضيح/تعليل يظهر عند الانتهاء (اختياري)
+        const explain = document.createElement("div");
+        explain.style.marginTop = "8px";
+        explain.style.display = "none";
+        explain.style.fontSize = "14px";
+        explain.style.color = "#555";
+        explain.textContent = "التفسير: " + (q.explanation || "—");
+
+        qWrap.appendChild(qTop);
+        qWrap.appendChild(optionsWrap);
+        qWrap.appendChild(explain);
+        quizEl.appendChild(qWrap);
+      });
+    }
+
+    function updateScore() {
+      scoreTextEl.textContent = `النتيجة: ${state.score}/${QUESTIONS.length}`;
+      progressTextEl.textContent = `تمت الإجابة على: ${state.answeredCount}`;
+    }
+
+    function finishQuiz() {
+      state.locked = true;
+      finishBtn.disabled = true;
+
+      // إظهار التعليل لكل سؤال وإبراز الإجابة الصحيحة
+      QUESTIONS.forEach(q => {
+        const qWrap = document.getElementById(q.id);
+        const optionsWrap = qWrap.querySelector(".options");
+        const explain = qWrap.querySelector("div:nth-child(3)");
+        explain.style.display = "block";
+
+        // تمييز الخيار الصحيح
+        [...optionsWrap.querySelectorAll(".option")].forEach(label => {
+          const val = label.querySelector("input").value;
+          if (val === q.answer) {
+            label.classList.add("correct");
+          }
+        });
+      });
+
+      // رسالة ختامية
+      const pct = Math.round((state.score / QUESTIONS.length) * 100);
+      finalMsgEl.style.display = "block";
+      finalMsgEl.textContent =
+        `أحسنت! نتيجتك: ${state.score} من ${QUESTIONS.length} (${pct}%). ` +
+        (pct >= 80 ? "مستوى ممتاز 👏" : pct >= 60 ? "جيد جدًا 👍" : "تحتاج بعض المراجعة 💡");
+    }
+
+    function resetQuiz() {
+      finalMsgEl.style.display = "none";
+      finishBtn.disabled = false;
+      renderQuiz(QUESTIONS);
+    }
+
+    function shuffleQuestions() {
+      // خلط الأسئلة وخياراتها
+      const shuffled = QUESTIONS.map(q => ({
+        ...q,
+        options: shuffleArray([...q.options])
+      }));
+      shuffleArray(shuffled);
+      finalMsgEl.style.display = "none";
+      finishBtn.disabled = false;
+      renderQuiz(shuffled);
+    }
+
+    function shuffleArray(arr) {
+      for (let i = arr.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [arr[i], arr[j]] = [arr[j], arr[i]];
+      }
+      return arr;
+    }
+
+    // بدء
+    renderQuiz(QUESTIONS);
+
+    // أزرار التحكم
+    finishBtn.addEventListener("click", finishQuiz);
+    resetBtn.addEventListener("click", resetQuiz);
+    shuffleBtn.addEventListener("click", shuffleQuestions);
+  </script>
+</body>
+</html>
